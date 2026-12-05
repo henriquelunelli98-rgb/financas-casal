@@ -1,0 +1,244 @@
+import { useState } from 'react';
+import { defaultCategories, GRUPOS } from '../lib/defaults';
+import { brl, monthLabel, uid } from '../lib/finance';
+import { ATALHOS_CARTAO, ATALHOS_FIXAS, validarCartoes, validarFixas, type SetupCartao, type SetupFixa, type SetupResult } from '../lib/setup';
+import { Icon, fmtValorInput, parseValor } from '../components/ui';
+
+const CATS = defaultCategories(uid);
+const DESPESAS = CATS.filter((c) => c.tipo === 'despesa');
+const INVEST = CATS.filter((c) => c.tipo === 'investimento');
+const PASSOS = ['Vocês', 'Cartões', 'Saldo', 'Contas fixas', 'Metas', 'Pronto'];
+
+const dia = (s: string) => { const n = Number(s.replace(/\D/g, '')); return n >= 1 && n <= 31 ? n : null; };
+
+/** Campo de dinheiro que guarda o texto digitado e devolve o número. */
+function Valor({ id, value, onChange, placeholder = '0,00' }: { id: string; value: number; onChange: (n: number) => void; placeholder?: string }) {
+  const [txt, setTxt] = useState(value ? fmtValorInput(value) : '');
+  return (
+    <input id={id} className="input money" inputMode="decimal" placeholder={placeholder} value={txt}
+      onChange={(e) => { setTxt(e.target.value); const n = parseValor(e.target.value); onChange(Number.isNaN(n) ? 0 : n); }}
+      onBlur={() => { const n = parseValor(txt); setTxt(Number.isNaN(n) || !n ? '' : fmtValorInput(n)); }} />
+  );
+}
+
+export default function Setup({ inicial, nomeFixo, onDone, onExemplo, onCancel }: {
+  inicial: SetupResult;
+  /** Na nuvem o nome de quem está logado já vem da conta. */
+  nomeFixo?: boolean;
+  onDone: (r: SetupResult) => Promise<void>;
+  /** Só no aparelho: abrir com dados de exemplo. */
+  onExemplo?: () => void;
+  onCancel?: () => void;
+}) {
+  const [passo, setPasso] = useState(-1);
+  const [r, setR] = useState<SetupResult>(inicial);
+  const [erro, setErro] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (p: Partial<SetupResult>) => { setR({ ...r, ...p }); setErro(null); };
+  const pessoas = [r.meuNome.trim(), r.outroNome.trim()].filter(Boolean);
+
+  const setCartao = (i: number, p: Partial<SetupCartao>) => set({ cartoes: r.cartoes.map((c, j) => (j === i ? { ...c, ...p } : c)) });
+  const addCartao = (nome: string, tipo: SetupCartao['tipo'] = 'credito') => set({ cartoes: [...r.cartoes.filter((c) => c.tipo === 'credito'), { k: uid(), nome, tipo, titular: r.meuNome.trim() || null, fechamento: null, vencimento: null }, ...r.cartoes.filter((c) => c.tipo !== 'credito')] });
+  const setFixa = (i: number, p: Partial<SetupFixa>) => set({ fixas: r.fixas.map((f, j) => (j === i ? { ...f, ...p } : f)) });
+  const addFixa = (nome: string, categoria: string) => set({ fixas: [...r.fixas, { k: uid(), nome, categoria, forma: r.cartoes.find((c) => c.tipo === 'avista')?.nome ?? r.cartoes[0]?.nome ?? null, pessoa: r.meuNome.trim(), valor: 0, dia: null }] });
+
+  function validar(): string | null {
+    if (passo === 0) {
+      if (!r.meuNome.trim() || !r.outroNome.trim()) return 'Informe os dois nomes.';
+      if (r.meuNome.trim().toLowerCase() === r.outroNome.trim().toLowerCase()) return 'Os nomes precisam ser diferentes.';
+    }
+    if (passo === 1) return validarCartoes(r.cartoes);
+    if (passo === 3) return validarFixas(r.fixas);
+    return null;
+  }
+
+  async function avancar() {
+    const e = validar();
+    if (e) { setErro(e); return; }
+    if (passo < PASSOS.length - 1) { setPasso(passo + 1); window.scrollTo(0, 0); return; }
+    setBusy(true);
+    try { await onDone({ ...r, meuNome: r.meuNome.trim(), outroNome: r.outroNome.trim() }); } catch (x) { setErro((x as Error).message); setBusy(false); }
+  }
+
+  if (passo === -1) {
+    return (
+      <div className="center-screen">
+        <span className="hero" style={{ alignItems: 'center', textAlign: 'center' }}>
+          <Icon name="home" size={36} color="#fff" />
+          <h1 style={{ color: '#fff' }}>Finanças do Casal</h1>
+          <span style={{ color: '#CDE7E2', fontSize: 14 }}>Um caixa só para os dois: lançamentos, faturas dos cartões, contas fixas, metas e relatórios.</span>
+        </span>
+        <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>
+          Vamos configurar do zero, em 5 passos rápidos: os nomes de vocês, os cartões, o saldo de hoje, as contas fixas e as metas. Dá para pular o que não souber e ajustar depois em Ajustes.
+        </p>
+        <button className="btn" onClick={() => setPasso(0)}>Começar a configuração</button>
+        {onExemplo && <button className="btn secondary" onClick={onExemplo}>Só quero conhecer (abrir com dados de exemplo)</button>}
+        {onCancel && <button className="link" onClick={onCancel}>Cancelar</button>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <div className="screen" style={{ paddingBottom: 130 }}>
+        <div className="col" style={{ gap: 8 }}>
+          <span className="muted">Passo {passo + 1} de {PASSOS.length} · {PASSOS[passo]}</span>
+          <div className="bar" style={{ height: 6 }}><div style={{ width: `${((passo + 1) / PASSOS.length) * 100}%`, background: 'var(--accent)' }} /></div>
+        </div>
+
+        {passo === 0 && (
+          <>
+            <h1>Quem vai usar</h1>
+            <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>A renda é do casal. Os nomes servem só para registrar quem lançou cada item.</p>
+            <div className="field"><label htmlFor="su-meu">Seu nome</label><input id="su-meu" className="input" autoComplete="given-name" disabled={nomeFixo} value={r.meuNome} onChange={(e) => set({ meuNome: e.target.value })} /></div>
+            <div className="field"><label htmlFor="su-outro">Nome do cônjuge</label><input id="su-outro" className="input" value={r.outroNome} onChange={(e) => set({ outroNome: e.target.value })} /></div>
+          </>
+        )}
+
+        {passo === 1 && (
+          <>
+            <h1>Cartões e formas de pagamento</h1>
+            <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>
+              Para cada cartão de crédito, informe o dia de <b>fechamento</b>: compra antes desse dia entra na fatura do mês; no dia ou depois, na do mês seguinte.
+            </p>
+            <div className="chips" aria-label="Adicionar cartão">
+              {ATALHOS_CARTAO.map((n) => <button key={n} className="chip" onClick={() => addCartao(n)}>+ {n}</button>)}
+              <button className="chip" onClick={() => addCartao('')}>+ Outro</button>
+            </div>
+            {r.cartoes.map((c, i) => (
+              <div key={c.k ?? `c${i}`} className="card" style={{ gap: 8 }}>
+                <div className="row">
+                  <input className="input" aria-label="Nome do cartão" placeholder="Ex.: Nubank Samara" value={c.nome} onChange={(e) => setCartao(i, { nome: e.target.value })} />
+                  <button className="icon-btn" aria-label={`Remover ${c.nome || 'cartão'}`} onClick={() => set({ cartoes: r.cartoes.filter((_, j) => j !== i) })}><Icon name="trash" size={18} /></button>
+                </div>
+                <div className="seg" role="group" aria-label="Tipo">
+                  <button aria-pressed={c.tipo === 'credito'} onClick={() => setCartao(i, { tipo: 'credito' })}>Crédito</button>
+                  <button aria-pressed={c.tipo === 'avista'} onClick={() => setCartao(i, { tipo: 'avista', fechamento: null, vencimento: null })}>À vista</button>
+                </div>
+                {c.tipo === 'credito' && (
+                  <div className="grid3">
+                    <div className="field"><label htmlFor={`fe${i}`}>Fecha dia</label><input id={`fe${i}`} className="input" inputMode="numeric" value={c.fechamento ?? ''} onChange={(e) => setCartao(i, { fechamento: dia(e.target.value) })} /></div>
+                    <div className="field"><label htmlFor={`ve${i}`}>Vence dia</label><input id={`ve${i}`} className="input" inputMode="numeric" placeholder="opcional" value={c.vencimento ?? ''} onChange={(e) => setCartao(i, { vencimento: dia(e.target.value) })} /></div>
+                    <div className="field"><label htmlFor={`ti${i}`}>Titular</label>
+                      <select id={`ti${i}`} className="input" value={c.titular ?? ''} onChange={(e) => setCartao(i, { titular: e.target.value || null })}>
+                        {pessoas.map((p) => <option key={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+            <button className="btn secondary" onClick={() => set({ cartoes: [...r.cartoes, { k: uid(), nome: '', tipo: 'avista', titular: null, fechamento: null, vencimento: null }] })}>+ Outra forma à vista (conta, débito…)</button>
+          </>
+        )}
+
+        {passo === 2 && (
+          <>
+            <h1>Saldo de hoje</h1>
+            <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>Quanto o casal tem em conta (somando as contas correntes). Serve para o app mostrar o saldo acumulado mês a mês. Pode deixar zero.</p>
+            <div className="field"><label htmlFor="su-saldo">Saldo em conta</label><Valor id="su-saldo" value={r.saldoInicial} onChange={(n) => set({ saldoInicial: n })} /></div>
+            <div className="field"><label htmlFor="su-ini">Começar o controle em</label><input id="su-ini" type="month" className="input" value={r.saldoInicio} onChange={(e) => e.target.value && set({ saldoInicio: e.target.value })} /></div>
+            <span className="muted">O saldo vale a partir de {monthLabel(r.saldoInicio)}; as contas fixas também começam nesse mês.</span>
+          </>
+        )}
+
+        {passo === 3 && (
+          <>
+            <h1>Contas fixas</h1>
+            <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>Contas que se repetem todo mês. Entram sozinhas em cada mês; quando o valor mudar (a luz, por exemplo), é só ajustar aquele mês. Pode pular e cadastrar depois.</p>
+            <div className="chips" aria-label="Adicionar conta fixa">
+              {ATALHOS_FIXAS.filter(([n]) => !r.fixas.some((f) => f.nome === n)).map(([n, c]) => <button key={n} className="chip" onClick={() => addFixa(n, c)}>+ {n}</button>)}
+              <button className="chip" onClick={() => addFixa('', 'Outros')}>+ Outra</button>
+            </div>
+            {r.fixas.length === 0 && <p className="empty">Nenhuma conta fixa ainda.</p>}
+            {r.fixas.map((f, i) => (
+              <div key={f.k ?? `f${i}`} className="card" style={{ gap: 8 }}>
+                <div className="row">
+                  <input className="input" aria-label="Nome da conta" placeholder="Nome da conta" value={f.nome} onChange={(e) => setFixa(i, { nome: e.target.value })} />
+                  <button className="icon-btn" aria-label={`Remover ${f.nome || 'conta'}`} onClick={() => set({ fixas: r.fixas.filter((_, j) => j !== i) })}><Icon name="trash" size={18} /></button>
+                </div>
+                <div className="grid2">
+                  <div className="field"><label htmlFor={`fv${i}`}>Valor por mês</label><Valor id={`fv${i}`} value={f.valor} onChange={(n) => setFixa(i, { valor: n })} /></div>
+                  <div className="field"><label htmlFor={`fd${i}`}>Dia do vencimento</label><input id={`fd${i}`} className="input" inputMode="numeric" placeholder="opcional" value={f.dia ?? ''} onChange={(e) => setFixa(i, { dia: dia(e.target.value) })} /></div>
+                </div>
+                <div className="field"><label htmlFor={`fc${i}`}>Categoria</label>
+                  <select id={`fc${i}`} className="input" value={f.categoria} onChange={(e) => setFixa(i, { categoria: e.target.value })}>
+                    {GRUPOS.map((g) => <optgroup key={g} label={g}>{DESPESAS.filter((c) => c.grupo === g).map((c) => <option key={c.nome}>{c.nome}</option>)}</optgroup>)}
+                  </select>
+                </div>
+                <div className="grid2">
+                  <div className="field"><label htmlFor={`ff${i}`}>Paga com</label>
+                    <select id={`ff${i}`} className="input" value={f.forma ?? ''} onChange={(e) => setFixa(i, { forma: e.target.value || null })}>
+                      {r.cartoes.map((c) => <option key={c.nome}>{c.nome}</option>)}
+                    </select>
+                  </div>
+                  <div className="field"><label htmlFor={`fp${i}`}>Quem paga</label>
+                    <select id={`fp${i}`} className="input" value={f.pessoa} onChange={(e) => setFixa(i, { pessoa: e.target.value })}>
+                      {pessoas.map((p) => <option key={p}>{p}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {r.fixas.length > 0 && <span className="small strong">Total por mês: {brl(r.fixas.reduce((s, f) => s + (f.valor || 0), 0))}</span>}
+          </>
+        )}
+
+        {passo === 4 && (
+          <>
+            <h1>Metas por mês</h1>
+            <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>Limite de gasto por categoria. O app avisa quando passar de 80% e quando estourar. Deixe em branco o que não quiser controlar.</p>
+            {GRUPOS.map((g) => (
+              <section key={g} className="card" style={{ gap: 8 }}>
+                <h2>{g}</h2>
+                {DESPESAS.filter((c) => c.grupo === g).map((c) => (
+                  <div key={c.nome} className="between small" style={{ gap: 10 }}>
+                    <label htmlFor={`m-${c.nome}`} style={{ flex: 1 }}>{c.nome}</label>
+                    <span style={{ width: 130 }}><Valor id={`m-${c.nome}`} placeholder="sem meta" value={r.metas[c.nome] ?? 0} onChange={(n) => set({ metas: { ...r.metas, [c.nome]: n } })} /></span>
+                  </div>
+                ))}
+              </section>
+            ))}
+            <section className="card" style={{ gap: 8 }}>
+              <h2>Quanto guardar por mês</h2>
+              {INVEST.map((c) => (
+                <div key={c.nome} className="between small" style={{ gap: 10 }}>
+                  <label htmlFor={`m-${c.nome}`} style={{ flex: 1 }}>{c.nome}</label>
+                  <span style={{ width: 130 }}><Valor id={`m-${c.nome}`} placeholder="sem meta" value={r.metas[c.nome] ?? 0} onChange={(n) => set({ metas: { ...r.metas, [c.nome]: n } })} /></span>
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+
+        {passo === 5 && (
+          <>
+            <h1>Tudo pronto</h1>
+            <section className="card flush">
+              {[
+                ['Casal', `${r.meuNome.trim()} & ${r.outroNome.trim()}`],
+                ['Cartões de crédito', String(r.cartoes.filter((c) => c.tipo === 'credito').length)],
+                ['Formas à vista', String(r.cartoes.filter((c) => c.tipo === 'avista').length)],
+                ['Saldo inicial', `${brl(r.saldoInicial)} em ${monthLabel(r.saldoInicio)}`],
+                ['Contas fixas', r.fixas.length ? `${r.fixas.length} · ${brl(r.fixas.reduce((s, f) => s + f.valor, 0))}/mês` : 'nenhuma'],
+                ['Metas', `${Object.values(r.metas).filter((v) => v > 0).length} categorias`],
+              ].map(([k, v]) => (
+                <div key={k} className="between small" style={{ padding: '10px 0', borderBottom: '1px solid var(--line-soft)' }}><span>{k}</span><span className="strong">{v}</span></div>
+              ))}
+            </section>
+            <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>Nenhum lançamento é criado: vocês começam do zero. Tudo isso pode ser mudado depois em Ajustes.</p>
+          </>
+        )}
+
+        {erro && <div className="banner" role="alert">{erro}</div>}
+      </div>
+
+      <div className="setup-bar">
+        <button className="btn secondary" style={{ flex: 1 }} onClick={() => { setErro(null); setPasso(passo - 1); }}>Voltar</button>
+        <button className="btn" style={{ flex: 2 }} disabled={busy} onClick={avancar}>
+          {busy ? 'Salvando…' : passo === PASSOS.length - 1 ? 'Começar a usar' : passo === 3 || passo === 4 ? 'Continuar (pode pular)' : 'Continuar'}
+        </button>
+      </div>
+    </div>
+  );
+}
