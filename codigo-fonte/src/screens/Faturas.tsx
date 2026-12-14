@@ -24,6 +24,12 @@ export default function Faturas() {
     if (t.payment_method_id !== card.id || t.parcelas <= 1) continue;
     for (const m of expandTransaction(t, lk)) if (diffMonths(ym, m.mes) > 0) futuras += m.valor;
   }
+  // Contas fixas parceladas neste cartão: as parcelas que faltam depois deste mês.
+  for (const r of d.recurring) {
+    if (r.payment_method_id !== card.id || !r.fim) continue;
+    const restantes = diffMonths(diffMonths(r.inicio, ym) >= 0 ? ym : addMonths(r.inicio, -1), r.fim);
+    if (restantes > 0) futuras += restantes * r.valor;
+  }
 
   return (
     <div className="screen">

@@ -205,3 +205,5 @@ select.input { appearance: auto; }
 .fundo-aurora { position: absolute; inset: 0; background: radial-gradient(60% 70% at 25% 30%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 70%), radial-gradient(50% 60% at 85% 40%, color-mix(in srgb, var(--accent-2) 50%, transparent), transparent 70%); }
 .hero > *:not(.hero-art) { position: relative; }
 .center-screen { position: relative; z-index: 1; }
+.sum-bar { position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px;
+  background: var(--card-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: var(--shadow); }

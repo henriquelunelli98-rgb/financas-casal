@@ -1,4 +1,4 @@
-import type { AppData, Category, Movimento, PaymentMethod, Tipo, Transaction, YM } from './types';
+import type { AppData, Category, Movimento, PaymentMethod, RecurringBill, Tipo, Transaction, YM } from './types';
 
 export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -99,6 +99,7 @@ export function movimentosDoMes(d: AppData, ym: YM, lk = lookups(d)): Movimento[
       key: `fixa:${r.id}:${ym}`, kind: 'fixa', sourceId: r.id, mes: ym, data: `${ym}-${day}`, valor,
       tipo: category?.tipo ?? 'despesa', category, pm: r.payment_method_id ? lk.pm.get(r.payment_method_id) : undefined,
       descricao: r.nome, pessoa: r.pessoa,
+      ...(r.fim ? { parcela: `${diffMonths(r.inicio, ym) + 1}/${diffMonths(r.inicio, r.fim) + 1}` } : {}),
     });
   }
   return out.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));
@@ -206,4 +207,39 @@ export function maioresVariacoes(linhas: LinhaComparativa[], sentido: 'alta' | '
     .filter((l) => (sentido === 'alta' ? l.diff > 0.004 : l.diff < -0.004))
     .sort((x, y) => (sentido === 'alta' ? y.diff - x.diff : x.diff - y.diff))
     .slice(0, n);
+}
+
+// ------------------------------------------------------------------ Contas fixas: todo mês ou parceladas
+
+/**
+ * Conta fixa parcelada: a partir do nº total de parcelas e de qual parcela cai no mês de referência,
+ * calcula o mês da 1ª e da última parcela. Depois da última, a conta some sozinha.
+ */
+export function intervaloParcelas(ref: YM, total: number, atual: number): { inicio: YM; fim: YM } {
+  const inicio = addMonths(ref, -(Math.max(1, atual) - 1));
+  return { inicio, fim: addMonths(inicio, Math.max(1, total) - 1) };
+}
+
+/** Situação de uma conta fixa num mês: se entra, e qual parcela é (null = todo mês, sem fim). */
+export function fixaNoMes(r: Pick<RecurringBill, 'inicio' | 'fim'>, ym: YM): { ativa: boolean; parcela: number | null; total: number | null } {
+  const ativa = diffMonths(r.inicio, ym) >= 0 && (!r.fim || diffMonths(ym, r.fim) >= 0);
+  if (!r.fim) return { ativa, parcela: null, total: null };
+  return { ativa, parcela: diffMonths(r.inicio, ym) + 1, total: diffMonths(r.inicio, r.fim) + 1 };
+}
+
+/** Quanto as contas fixas somam num mês (já com os ajustes daquele mês). */
+export function totalFixasNoMes(d: Pick<AppData, 'recurring' | 'overrides'>, ym: YM): number {
+  const ov = new Map(d.overrides.map((o) => [`${o.recurring_id}|${o.mes}`, o.valor]));
+  return r2(d.recurring.filter((r) => fixaNoMes(r, ym).ativa).reduce((s, r) => s + (ov.get(`${r.id}|${ym}`) ?? r.valor), 0));
+}
+
+/** Soma das metas mensais por tipo. */
+export function totalMetas(categories: Pick<Category, 'tipo' | 'meta'>[]): { gastos: number; guardar: number } {
+  const soma = (t: string) => r2(categories.filter((c) => c.tipo === t).reduce((s, c) => s + (c.meta ?? 0), 0));
+  return { gastos: soma('despesa'), guardar: soma('investimento') };
+}
+
+/** Mês usado nos totais de contas fixas: o atual, ou o início do controle se ainda não começou. */
+export function mesReferencia(inicioControle: YM | undefined, hoje: YM = ymOf(todayISO())): YM {
+  return inicioControle && diffMonths(hoje, inicioControle) > 0 ? inicioControle : hoje;
 }

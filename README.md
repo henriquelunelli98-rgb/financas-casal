@@ -15,6 +15,13 @@ O app começa **vazio**. Na primeira vez, uma configuração guiada pede, em 5 p
 
 Nada vem preenchido: nenhum lançamento, cartão, conta fixa ou meta. Para refazer tudo como se fosse a primeira vez, use **Ajustes → Recomeçar do zero**.
 
+## Contas fixas, parcelas e totais
+
+- **Contas fixas "Todo mês"** (aluguel, internet…) entram sozinhas em todos os meses seguintes, sem data para acabar.
+- **Contas fixas "Parcelada"** (algo comprado no cartão em N vezes): informe o nº de parcelas e qual parcela é no mês de início. Ela aparece como "3/10", "4/10"… e some sozinha depois da última.
+- **Compras lançadas em "Lançar" com parcelas** também aparecem só até a última parcela.
+- Ao cadastrar contas fixas e metas (na configuração inicial e em Ajustes), o **valor total** fica sempre visível.
+
 ## Aparência
 
 Em **Ajustes → Aparência**, cada aparelho escolhe a sua:

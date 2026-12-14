@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../context';
-import { brl, todayISO, uid, ymOf, lookups, expandTransaction } from '../lib/finance';
+import { mesReferencia, addMonths, brl, diffMonths, fixaNoMes, monthLabel, todayISO, totalFixasNoMes, totalMetas, uid, lookups, expandTransaction } from '../lib/finance';
 import { GRUPOS } from '../lib/defaults';
 import { CORES, FUNDOS, lerAparencia, salvarAparencia, type Aparencia } from '../lib/aparencia';
 import type { Category, PaymentMethod, RecurringBill, Tipo } from '../lib/types';
@@ -11,18 +11,23 @@ export function RecurringSheet({ bill, onClose }: { bill?: RecurringBill; onClos
   const { d, store, run } = useApp();
   const despesas = d.categories.filter((c) => c.tipo === 'despesa');
   const [f, setF] = useState<RecurringBill>(bill ?? {
-    id: uid(), nome: '', category_id: despesas[0]?.id ?? '', payment_method_id: null, pessoa: d.me, valor: 0, dia: null, inicio: ymOf(todayISO()), fim: null,
+    id: uid(), nome: '', category_id: despesas[0]?.id ?? '', payment_method_id: null, pessoa: d.me, valor: 0, dia: null, inicio: mesReferencia(d.household.saldo_inicio), fim: null,
   });
   const [valor, setValor] = useState(bill ? fmtValorInput(bill.valor) : '');
   const set = (p: Partial<RecurringBill>) => setF({ ...f, ...p });
   const v = parseValor(valor);
+  const hoje = mesReferencia(d.household.saldo_inicio);
+  const [parcelas, setParcelas] = useState<number | null>(bill?.fim ? diffMonths(bill.inicio, bill.fim) + 1 : null);
+  const fim = parcelas ? addMonths(f.inicio, parcelas - 1) : null;
   const ok = f.nome.trim() && f.category_id && v >= 0 && /^\d{4}-\d{2}$/.test(f.inicio);
+  const situacao = fixaNoMes({ inicio: f.inicio, fim }, hoje);
+  const totalCom = totalFixasNoMes({ recurring: [...d.recurring.filter((r) => r.id !== f.id), { ...f, valor: Number.isNaN(v) ? 0 : v, fim }], overrides: d.overrides }, hoje);
 
   return (
     <Sheet title={bill ? 'Conta fixa' : 'Nova conta fixa'} onClose={onClose}>
       <div className="field"><label htmlFor="rf-nome">Nome</label><input id="rf-nome" className="input" value={f.nome} placeholder="Ex.: Conta de luz" onChange={(e) => set({ nome: e.target.value })} /></div>
       <div className="grid2">
-        <div className="field"><label htmlFor="rf-valor">Valor padrão</label><input id="rf-valor" className="input money" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
+        <div className="field"><label htmlFor="rf-valor">{parcelas ? 'Valor da parcela' : 'Valor por mês'}</label><input id="rf-valor" className="input money" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
         <div className="field"><label htmlFor="rf-dia">Dia de vencimento</label><input id="rf-dia" className="input" inputMode="numeric" value={f.dia ?? ''} onChange={(e) => set({ dia: Number(e.target.value.replace(/\D/g, '')) || null })} /></div>
       </div>
       <div className="field"><label htmlFor="rf-cat">Categoria</label>
@@ -43,12 +48,23 @@ export function RecurringSheet({ bill, onClose }: { bill?: RecurringBill; onClos
           </select>
         </div>
       </div>
-      <div className="grid2">
-        <div className="field"><label htmlFor="rf-ini">Começa em</label><input id="rf-ini" type="month" className="input" value={f.inicio} onChange={(e) => set({ inicio: e.target.value })} /></div>
-        <div className="field"><label htmlFor="rf-fim">Termina em (opcional)</label><input id="rf-fim" type="month" className="input" value={f.fim ?? ''} onChange={(e) => set({ fim: e.target.value || null })} /></div>
+      <div className="seg" role="group" aria-label="Repetição">
+        <button aria-pressed={!parcelas} onClick={() => setParcelas(null)}>Todo mês (sem fim)</button>
+        <button aria-pressed={Boolean(parcelas)} onClick={() => setParcelas(parcelas || 10)}>Parcelada</button>
       </div>
-      <span className="muted">A conta entra sozinha todo mês. Quando o valor de um mês vier diferente, toque nela na lista de lançamentos e ajuste só aquele mês.</span>
-      <button className="btn" disabled={!ok} onClick={async () => { if (await run(() => store.saveRecurring({ ...f, nome: f.nome.trim(), valor: v }), 'Conta fixa salva')) onClose(); }}>Salvar</button>
+      <div className="grid2">
+        <div className="field"><label htmlFor="rf-ini">{parcelas ? '1ª parcela em' : 'Começa em'}</label><input id="rf-ini" type="month" className="input" value={f.inicio} onChange={(e) => e.target.value && set({ inicio: e.target.value })} /></div>
+        {parcelas ? (
+          <div className="field"><label htmlFor="rf-np">Nº de parcelas</label><input id="rf-np" className="input" inputMode="numeric" value={parcelas} onChange={(e) => setParcelas(Math.min(120, Number(e.target.value.replace(/\D/g, '')) || 1))} /></div>
+        ) : <span />}
+      </div>
+      <span className="muted">
+        {!parcelas ? 'Entra sozinha todo mês, sem data para acabar. Se o valor de um mês vier diferente, toque nela nos lançamentos e ajuste só aquele mês.'
+          : situacao.ativa ? `Em ${monthLabel(hoje)} é a parcela ${situacao.parcela}/${parcelas}. Última em ${monthLabel(fim!)}; depois some sozinha.`
+          : diffMonths(hoje, f.inicio) > 0 ? `Começa em ${monthLabel(f.inicio)} e termina em ${monthLabel(fim!)}.` : `Já terminou em ${monthLabel(fim!)}.`}
+      </span>
+      <div className="sum-bar" style={{ position: 'static' }}><div className="between small"><span>Contas fixas de {monthLabel(hoje)} com esta</span><span className="money strong">{brl(totalCom)}</span></div></div>
+      <button className="btn" disabled={!ok} onClick={async () => { if (await run(() => store.saveRecurring({ ...f, nome: f.nome.trim(), valor: v, fim }), 'Conta fixa salva')) onClose(); }}>Salvar</button>
       {bill && <button className="btn danger" onClick={async () => { if (confirm(`Excluir "${bill.nome}" de todos os meses?`) && await run(() => store.deleteRecurring(bill.id), 'Conta fixa excluída')) onClose(); }}>Excluir conta fixa</button>}
     </Sheet>
   );
@@ -108,6 +124,10 @@ function CategorySheet({ cat, onClose }: { cat?: Category; onClose: () => void }
       {f.tipo !== 'receita' && (
         <div className="field"><label htmlFor="c-meta">Meta mensal (deixe vazio para sem meta)</label><input id="c-meta" className="input money" inputMode="decimal" value={meta} onChange={(e) => setMeta(e.target.value)} /></div>
       )}
+      {f.tipo !== 'receita' && (() => {
+        const t = totalMetas([...d.categories.filter((c) => c.id !== f.id), { tipo: f.tipo, meta: m > 0 ? m : null }]);
+        return <div className="sum-bar" style={{ position: 'static' }}><div className="between small"><span>{f.tipo === 'despesa' ? 'Metas de gasto com esta' : 'Guardar por mês com esta'}</span><span className="money strong">{brl(f.tipo === 'despesa' ? t.gastos : t.guardar)}</span></div></div>;
+      })()}
       <button className="btn" disabled={!f.nome.trim()} onClick={async () => { if (await run(() => store.saveCategory({ ...f, nome: f.nome.trim(), meta: m > 0 ? m : null }), 'Categoria salva')) onClose(); }}>Salvar</button>
       {cat && <button className="btn danger" onClick={async () => { if (confirm(`Excluir a categoria "${cat.nome}"?`) && await run(() => store.deleteCategory(cat.id), 'Categoria excluída')) onClose(); }}>Excluir categoria</button>}
     </Sheet>
@@ -221,20 +241,49 @@ export default function Ajustes({ onSignOut }: { onSignOut?: () => void }) {
 
       <section className="col" style={{ gap: 6 }}>
         <div className="between"><h2>Contas fixas</h2><button className="link" onClick={() => setSheet({ k: 'fixa' })}>Adicionar</button></div>
+        {d.recurring.length > 0 && (() => {
+          const hoje = mesReferencia(d.household.saldo_inicio);
+          const total = totalFixasNoMes(d, hoje);
+          const semFim = totalFixasNoMes({ recurring: d.recurring.filter((r) => !r.fim), overrides: d.overrides }, hoje);
+          return (
+            <div className="sum-bar" style={{ position: 'static' }}>
+              <div className="between"><span className="small strong">Total em {monthLabel(hoje)}</span><span className="display money" style={{ fontSize: 18 }}>{brl(total)}</span></div>
+              <span className="muted">{brl(semFim)} todo mês{total - semFim > 0.004 ? ` + ${brl(total - semFim)} em parcelas` : ''}.</span>
+            </div>
+          );
+        })()}
         <div className="card flush">
           {d.recurring.length === 0 && <p className="empty">Nenhuma conta fixa.</p>}
-          {d.recurring.map((r) => (
-            <button key={r.id} className="item" onClick={() => setSheet({ k: 'fixa', v: r })}>
-              <span className="dot" style={{ background: catColor(catNome.get(r.category_id)) }} />
-              <span className="col" style={{ flex: 1, gap: 0 }}><span className="strong small">{r.nome}</span><span className="muted">{catNome.get(r.category_id)?.nome} · {r.pessoa}{r.fim ? ` · até ${r.fim.slice(5)}/${r.fim.slice(0, 4)}` : ''}</span></span>
-              <span className="money strong small">{brl(r.valor)}</span>
-            </button>
-          ))}
+          {d.recurring.map((r) => {
+            const s = fixaNoMes(r, mesReferencia(d.household.saldo_inicio));
+            const quando = !r.fim ? (s.ativa ? 'todo mês' : `todo mês, a partir de ${monthLabel(r.inicio, true).toLowerCase()}/${r.inicio.slice(2, 4)}`)
+              : s.ativa ? `parcela ${s.parcela}/${s.total} · até ${monthLabel(r.fim, true).toLowerCase()}/${r.fim.slice(2, 4)}`
+              : (s.parcela ?? 0) > (s.total ?? 0) ? `terminou em ${monthLabel(r.fim, true).toLowerCase()}/${r.fim.slice(2, 4)}` : `começa em ${monthLabel(r.inicio, true).toLowerCase()}/${r.inicio.slice(2, 4)}`;
+            return (
+              <button key={r.id} className="item" onClick={() => setSheet({ k: 'fixa', v: r })} style={{ opacity: s.ativa ? 1 : 0.55 }}>
+                <span className="dot" style={{ background: catColor(catNome.get(r.category_id)) }} />
+                <span className="col" style={{ flex: 1, gap: 0 }}><span className="strong small">{r.nome}</span><span className="muted">{catNome.get(r.category_id)?.nome} · {r.pessoa} · {quando}</span></span>
+                <span className="money strong small">{brl(r.valor)}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
       <section className="col" style={{ gap: 6 }}>
         <div className="between"><h2>Categorias e metas</h2><button className="link" onClick={() => setSheet({ k: 'cat' })}>Adicionar</button></div>
+        {(() => {
+          const t = totalMetas(d.categories);
+          return (
+            <div className="sum-bar" style={{ position: 'static' }}>
+              <div className="grid3">
+                <span className="col" style={{ gap: 0 }}><span className="muted">Metas de gasto</span><span className="money strong small">{brl(t.gastos)}</span></span>
+                <span className="col" style={{ gap: 0 }}><span className="muted">Guardar</span><span className="money strong small">{brl(t.guardar)}</span></span>
+                <span className="col" style={{ gap: 0 }}><span className="muted">Total por mês</span><span className="money strong small" style={{ color: 'var(--accent-ink)' }}>{brl(t.gastos + t.guardar)}</span></span>
+              </div>
+            </div>
+          );
+        })()}
         {(['despesa', 'investimento', 'receita'] as Tipo[]).map((t) => (
           <div key={t} className="card flush">
             {d.categories.filter((c) => c.tipo === t).map((c) => (

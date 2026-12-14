@@ -141,3 +141,23 @@ describe('primeira configuração', () => {
     expect(meta('Moradia')).toBeNull();
   });
 });
+
+describe('contas fixas parceladas', () => {
+  it('aparecem só até a última parcela, com o número da parcela', async () => {
+    const { intervaloParcelas, fixaNoMes, totalFixasNoMes, totalMetas } = await import('./finance');
+    // começa em jan/2027 já na 3ª de 10 → 1ª foi em nov/2026, última em ago/2027
+    const iv = intervaloParcelas('2027-01', 10, 3);
+    expect(iv).toEqual({ inicio: '2026-11', fim: '2027-08' });
+    const tv = { id: 'tv', nome: 'TV', category_id: 'mer', payment_method_id: 'nu', pessoa: 'Henrique', valor: 240, dia: null, ...iv };
+    const aluguel = { id: 'al', nome: 'Aluguel', category_id: 'mer', payment_method_id: 'pix', pessoa: 'Henrique', valor: 1223, dia: 5, inicio: '2027-01', fim: null };
+    const d = data({ recurring: [tv, aluguel] });
+    expect(fixaNoMes(tv, '2027-01')).toEqual({ ativa: true, parcela: 3, total: 10 });
+    expect(fixaNoMes(tv, '2027-09').ativa).toBe(false);
+    expect(fixaNoMes(aluguel, '2030-01')).toEqual({ ativa: true, parcela: null, total: null });
+    expect(movimentosDoMes(d, '2027-08').find((m) => m.sourceId === 'tv')?.parcela).toBe('10/10');
+    expect(movimentosDoMes(d, '2027-09').some((m) => m.sourceId === 'tv')).toBe(false);
+    expect(totalFixasNoMes(d, '2027-08')).toBe(1463);
+    expect(totalFixasNoMes(d, '2027-09')).toBe(1223);
+    expect(totalMetas(d.categories)).toEqual({ gastos: 700, guardar: 200 });
+  });
+});

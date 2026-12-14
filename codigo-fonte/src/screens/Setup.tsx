@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { defaultCategories, GRUPOS } from '../lib/defaults';
-import { brl, monthLabel, uid } from '../lib/finance';
+import { addMonths, brl, intervaloParcelas, monthLabel, uid } from '../lib/finance';
 import { ATALHOS_AVISTA, ATALHOS_CARTAO, ATALHOS_FIXAS, validarCartoes, validarFixas, type SetupCartao, type SetupFixa, type SetupResult } from '../lib/setup';
 import { Icon, Logo, ModoRapido, fmtValorInput, parseValor } from '../components/ui';
 
@@ -18,6 +18,40 @@ function Valor({ id, value, onChange, placeholder = '0,00' }: { id: string; valu
     <input id={id} className="input money" inputMode="decimal" placeholder={placeholder} value={txt}
       onChange={(e) => { setTxt(e.target.value); const n = parseValor(e.target.value); onChange(Number.isNaN(n) ? 0 : n); }}
       onBlur={() => { const n = parseValor(txt); setTxt(Number.isNaN(n) || !n ? '' : fmtValorInput(n)); }} />
+  );
+}
+
+const somaMetas = (r: SetupResult, cats: { nome: string }[]) => cats.reduce((s, c) => s + (r.metas[c.nome] > 0 ? r.metas[c.nome] : 0), 0);
+/** Total das contas fixas no mês em que o controle começa (parceladas só se ainda estiverem correndo). */
+const totalFixasSetup = (r: SetupResult) => r.fixas.reduce((s, f) => s + (f.parcelas && (f.parcelaAtual ?? 1) > f.parcelas ? 0 : f.valor || 0), 0);
+
+/** Total sempre à vista enquanto preenche as contas fixas. */
+function ResumoFixas({ r }: { r: SetupResult }) {
+  const semFim = r.fixas.filter((f) => !f.parcelas).reduce((s, f) => s + (f.valor || 0), 0);
+  const parc = r.fixas.filter((f) => f.parcelas);
+  return (
+    <div className="sum-bar" role="status" aria-live="polite">
+      <div className="between"><span className="small strong">Total das contas fixas</span><span className="display money" style={{ fontSize: 20 }}>{brl(totalFixasSetup(r))}</span></div>
+      <span className="muted">
+        Em {monthLabel(r.saldoInicio)}: {brl(semFim)} todo mês{parc.length ? ` + ${brl(totalFixasSetup(r) - semFim)} em ${parc.length} parcelada${parc.length > 1 ? 's' : ''}` : ''}.
+        {parc.length > 0 && ` Em ${monthLabel(addMonths(r.saldoInicio, 1), true).toLowerCase()} pode mudar conforme as parcelas acabam.`}
+      </span>
+    </div>
+  );
+}
+
+/** Total sempre à vista enquanto preenche as metas. */
+function ResumoMetas({ r }: { r: SetupResult }) {
+  const gastos = somaMetas(r, DESPESAS); const guardar = somaMetas(r, INVEST); const fixas = totalFixasSetup(r);
+  return (
+    <div className="sum-bar" role="status" aria-live="polite">
+      <div className="grid3">
+        <span className="col" style={{ gap: 0 }}><span className="muted">Gastos</span><span className="money strong small">{brl(gastos)}</span></span>
+        <span className="col" style={{ gap: 0 }}><span className="muted">Guardar</span><span className="money strong small">{brl(guardar)}</span></span>
+        <span className="col" style={{ gap: 0 }}><span className="muted">Total por mês</span><span className="money strong small" style={{ color: 'var(--accent-ink)' }}>{brl(gastos + guardar)}</span></span>
+      </div>
+      {fixas > 0 && <span className="muted">As contas fixas já somam {brl(fixas)}: elas contam dentro das metas das categorias delas.</span>}
+    </div>
   );
 }
 
@@ -167,6 +201,7 @@ export default function Setup({ inicial, nomeFixo, onDone, onCancel }: {
               {ATALHOS_FIXAS.filter(([n]) => !r.fixas.some((f) => f.nome === n)).map(([n, c]) => <button key={n} className="chip" onClick={() => addFixa(n, c)}>+ {n}</button>)}
               <button className="chip" onClick={() => addFixa('', 'Outros')}>+ Outra</button>
             </div>
+            <ResumoFixas r={r} />
             {r.fixas.length === 0 && <p className="empty">Nenhuma conta fixa ainda.</p>}
             {r.fixas.map((f, i) => (
               <div key={f.k ?? `f${i}`} className="card" style={{ gap: 8 }}>
@@ -175,9 +210,27 @@ export default function Setup({ inicial, nomeFixo, onDone, onCancel }: {
                   <button className="icon-btn" aria-label={`Remover ${f.nome || 'conta'}`} onClick={() => set({ fixas: r.fixas.filter((_, j) => j !== i) })}><Icon name="trash" size={18} /></button>
                 </div>
                 <div className="grid2">
-                  <div className="field"><label htmlFor={`fv${i}`}>Valor por mês</label><Valor id={`fv${i}`} value={f.valor} onChange={(n) => setFixa(i, { valor: n })} /></div>
+                  <div className="field"><label htmlFor={`fv${i}`}>{f.parcelas ? 'Valor da parcela' : 'Valor por mês'}</label><Valor id={`fv${i}`} value={f.valor} onChange={(n) => setFixa(i, { valor: n })} /></div>
                   <div className="field"><label htmlFor={`fd${i}`}>Dia do vencimento</label><input id={`fd${i}`} className="input" inputMode="numeric" placeholder="opcional" value={f.dia ?? ''} onChange={(e) => setFixa(i, { dia: dia(e.target.value) })} /></div>
                 </div>
+                <div className="seg" role="group" aria-label="Repetição">
+                  <button aria-pressed={!f.parcelas} onClick={() => setFixa(i, { parcelas: null })}>Todo mês (sem fim)</button>
+                  <button aria-pressed={Boolean(f.parcelas)} onClick={() => setFixa(i, { parcelas: f.parcelas || 10, parcelaAtual: f.parcelaAtual || 1 })}>Parcelada</button>
+                </div>
+                {f.parcelas ? (
+                  <>
+                    <div className="grid2">
+                      <div className="field"><label htmlFor={`fn${i}`}>Nº de parcelas</label>
+                        <input id={`fn${i}`} className="input" inputMode="numeric" value={f.parcelas} onChange={(e) => setFixa(i, { parcelas: Math.min(120, Number(e.target.value.replace(/\D/g, '')) || 1) })} /></div>
+                      <div className="field"><label htmlFor={`fa${i}`}>Em {monthLabel(r.saldoInicio, true).toLowerCase()}, é a parcela</label>
+                        <input id={`fa${i}`} className="input" inputMode="numeric" value={f.parcelaAtual ?? 1} onChange={(e) => setFixa(i, { parcelaAtual: Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1) })} /></div>
+                    </div>
+                    <span className="muted">
+                      {(f.parcelaAtual ?? 1) > f.parcelas ? 'A parcela atual não pode passar do total.'
+                        : `Parcela ${f.parcelaAtual ?? 1}/${f.parcelas} em ${monthLabel(r.saldoInicio)}. Última parcela em ${monthLabel(intervaloParcelas(r.saldoInicio, f.parcelas, f.parcelaAtual ?? 1).fim)}; depois disso some sozinha.`}
+                    </span>
+                  </>
+                ) : <span className="muted">Entra todo mês, sem data para acabar (ex.: aluguel, internet).</span>}
                 <div className="field"><label htmlFor={`fc${i}`}>Categoria</label>
                   <select id={`fc${i}`} className="input" value={f.categoria} onChange={(e) => setFixa(i, { categoria: e.target.value })}>
                     {GRUPOS.map((g) => <optgroup key={g} label={g}>{DESPESAS.filter((c) => c.grupo === g).map((c) => <option key={c.nome}>{c.nome}</option>)}</optgroup>)}
@@ -197,13 +250,13 @@ export default function Setup({ inicial, nomeFixo, onDone, onCancel }: {
                 </div>
               </div>
             ))}
-            {r.fixas.length > 0 && <span className="small strong">Total por mês: {brl(r.fixas.reduce((s, f) => s + (f.valor || 0), 0))}</span>}
           </>
         )}
 
         {passo === 4 && (
           <>
             <h1>Metas por mês</h1>
+            <ResumoMetas r={r} />
             <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>Limite de gasto por categoria. O app avisa quando passar de 80% e quando estourar. Deixe em branco o que não quiser controlar.</p>
             {GRUPOS.map((g) => (
               <section key={g} className="card" style={{ gap: 8 }}>
@@ -237,8 +290,9 @@ export default function Setup({ inicial, nomeFixo, onDone, onCancel }: {
                 ['Cartões de crédito', String(r.cartoes.filter((c) => c.tipo === 'credito').length)],
                 ['Formas à vista', String(r.cartoes.filter((c) => c.tipo === 'avista').length)],
                 ['Saldo inicial', `${brl(r.saldoInicial)} em ${monthLabel(r.saldoInicio)}`],
-                ['Contas fixas', r.fixas.length ? `${r.fixas.length} · ${brl(r.fixas.reduce((s, f) => s + f.valor, 0))}/mês` : 'nenhuma'],
-                ['Metas', `${Object.values(r.metas).filter((v) => v > 0).length} categorias`],
+                ['Contas fixas', r.fixas.length ? `${r.fixas.length} · ${brl(totalFixasSetup(r))} em ${monthLabel(r.saldoInicio, true).toLowerCase()}` : 'nenhuma'],
+                ['Metas de gasto', `${brl(somaMetas(r, DESPESAS))}/mês`],
+                ['Guardar por mês', brl(somaMetas(r, INVEST))],
               ].map(([k, v]) => (
                 <div key={k} className="between small" style={{ padding: '10px 0', borderBottom: '1px solid var(--line-soft)' }}><span>{k}</span><span className="strong">{v}</span></div>
               ))}

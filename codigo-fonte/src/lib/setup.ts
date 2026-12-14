@@ -1,4 +1,5 @@
 import { defaultCategories } from './defaults';
+import { intervaloParcelas } from './finance';
 import type { Category, PaymentMethod, RecurringBill, TipoPagamento, YM } from './types';
 
 /** O que o casal informa na primeira configuração (tudo começa vazio). */
@@ -20,6 +21,10 @@ export interface SetupFixa {
   pessoa: string;
   valor: number;
   dia: number | null;
+  /** null = todo mês, sem fim. Número = conta parcelada (some depois da última parcela). */
+  parcelas?: number | null;
+  /** Qual parcela cai no mês em que o controle começa (1 = primeira). */
+  parcelaAtual?: number;
 }
 
 export interface SetupResult {
@@ -69,7 +74,10 @@ export function validarCartoes(c: SetupCartao[]): string | null {
 
 export function validarFixas(f: SetupFixa[]): string | null {
   const ruim = f.find((x) => !x.nome.trim() || !(x.valor > 0));
-  return ruim ? `Preencha nome e valor da conta fixa${ruim.nome ? ` "${ruim.nome}"` : ''} (ou remova).` : null;
+  if (ruim) return `Preencha nome e valor da conta fixa${ruim.nome ? ` "${ruim.nome}"` : ''} (ou remova).`;
+  const parc = f.find((x) => x.parcelas !== null && x.parcelas !== undefined && (!(x.parcelas >= 1) || (x.parcelaAtual ?? 1) > x.parcelas));
+  if (parc) return `Confira as parcelas de "${parc.nome}": a parcela atual não pode passar do total.`;
+  return null;
 }
 
 /** Transforma a configuração em categorias, formas de pagamento e contas fixas. */
@@ -83,7 +91,8 @@ export function montarSetup(r: SetupResult, newId: () => string): { categories: 
   const pm = new Map(paymentMethods.map((p) => [p.nome, p.id]));
   const recurring: RecurringBill[] = r.fixas.map((f) => ({
     id: newId(), nome: f.nome.trim(), category_id: cat.get(f.categoria) ?? cat.get('Outros')!,
-    payment_method_id: f.forma ? pm.get(f.forma.trim()) ?? null : null, pessoa: f.pessoa, valor: f.valor, dia: f.dia, inicio: r.saldoInicio, fim: null,
+    payment_method_id: f.forma ? pm.get(f.forma.trim()) ?? null : null, pessoa: f.pessoa, valor: f.valor, dia: f.dia,
+    ...(f.parcelas ? intervaloParcelas(r.saldoInicio, f.parcelas, f.parcelaAtual ?? 1) : { inicio: r.saldoInicio, fim: null }),
   }));
   return { categories, paymentMethods, recurring };
 }
