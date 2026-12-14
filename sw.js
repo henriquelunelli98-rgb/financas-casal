@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para abrir rápido e sem internet.
 // Os dados (Supabase) nunca passam por aqui: vão sempre direto para a nuvem.
-const CACHE = 'financas-casal-v3';
+const CACHE = 'financas-casal-v4';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest'])).then(() => self.skipWaiting()));
@@ -17,7 +17,7 @@ self.addEventListener('fetch', (e) => {
   // config.js e manifest: sempre a versão nova (podem ser editados no GitHub); sem internet, a guardada.
   if (req.mode === 'navigate' || /\/(config\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     // Página: tenta a versão nova; sem internet, usa a guardada.
-    e.respondWith(fetch(req).then((res) => {
+    e.respondWith(fetch(req, { cache: 'no-store' }).then((res) => {
       const copy = res.clone();
       const key = req.mode === 'navigate' ? './index.html' : req;
       if (res.ok) caches.open(CACHE).then((c) => c.put(key, copy));

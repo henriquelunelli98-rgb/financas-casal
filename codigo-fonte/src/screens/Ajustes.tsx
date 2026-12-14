@@ -6,6 +6,22 @@ import { CORES, FUNDOS, lerAparencia, salvarAparencia, type Aparencia } from '..
 import type { Category, PaymentMethod, RecurringBill, Tipo } from '../lib/types';
 import { FundoPreview, Icon, Logo, MODOS, Sheet, catColor, fmtValorInput, parseValor } from '../components/ui';
 import { LocalStore, backupValido } from '../data/localStore';
+import { aplicarAtualizacao, procurarAtualizacao, versaoAtual } from '../lib/atualizacao';
+
+function BotaoAtualizar() {
+  const [estado, setEstado] = useState<'' | 'procurando' | 'ok' | 'nova'>('');
+  const versao = versaoAtual().replace(/^index-|\.js$/g, '');
+  return (
+    <div className="between" style={{ gap: 8 }}>
+      <span className="muted">Versão {versao}{estado === 'ok' ? ' · é a mais recente' : ''}</span>
+      <button className="btn" style={{ width: 'auto', padding: '8px 14px' }} disabled={estado === 'procurando'} onClick={async () => {
+        if (estado === 'nova') return aplicarAtualizacao();
+        setEstado('procurando');
+        setEstado((await procurarAtualizacao()) ? 'nova' : 'ok');
+      }}>{estado === 'procurando' ? 'Procurando…' : estado === 'nova' ? 'Atualizar agora' : 'Procurar atualização'}</button>
+    </div>
+  );
+}
 
 export function RecurringSheet({ bill, onClose }: { bill?: RecurringBill; onClose: () => void }) {
   const { d, store, run } = useApp();
@@ -345,6 +361,7 @@ export default function Ajustes({ onSignOut }: { onSignOut?: () => void }) {
           Controle financeiro do casal com renda unificada: lançamentos, faturas de cada cartão no mês certo, parcelamentos, contas fixas, metas e relatórios comparativos. Funciona sem internet depois de instalado.
         </span>
         <a className="link" href="https://github.com/henriquelunelli98-rgb/financas-casal" target="_blank" rel="noreferrer">Ver o projeto e o guia no GitHub</a>
+        <BotaoAtualizar />
       </section>
 
       {sheet?.k === 'pm' && <PaymentSheet pm={sheet.v} onClose={() => setSheet(null)} />}

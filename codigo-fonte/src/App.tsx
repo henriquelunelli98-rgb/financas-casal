@@ -7,6 +7,7 @@ import { SupabaseStore, cloudConfigured, supabase } from './data/supabaseStore';
 import { todayISO, ymOf } from './lib/finance';
 import type { AppData, Movimento, Transaction } from './lib/types';
 import { Icon, Wallpaper } from './components/ui';
+import { aplicarAtualizacao } from './lib/atualizacao';
 import Home from './screens/Home';
 import Lancamentos from './screens/Lancamentos';
 import Faturas from './screens/Faturas';
@@ -143,10 +144,27 @@ function CloudApp() {
 
 const localStore = new LocalStore();
 
+function AvisoAtualizacao() {
+  const [nova, setNova] = useState(false);
+  useEffect(() => {
+    const on = () => setNova(true);
+    window.addEventListener('nova-versao', on);
+    return () => window.removeEventListener('nova-versao', on);
+  }, []);
+  if (!nova) return null;
+  return (
+    <div className="update-bar" role="status">
+      <span>Tem uma versão nova do app.</span>
+      <button onClick={() => void aplicarAtualizacao()}>Atualizar</button>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <>
       <Wallpaper />
+      <AvisoAtualizacao />
       {cloudConfigured ? <CloudApp /> : <Main store={localStore} />}
     </>
   );
