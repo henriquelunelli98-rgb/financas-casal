@@ -207,3 +207,10 @@ select.input { appearance: auto; }
 .center-screen { position: relative; z-index: 1; }
 .sum-bar { position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px;
   background: var(--card-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: var(--shadow); }
+
+/* Faturas: todos os cartões juntos */
+.fat-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.fat-cartao { padding: 10px 12px; gap: 2px; text-align: left; border-left: 4px solid var(--accent); cursor: pointer; font: inherit; color: inherit; }
+.fat-cartao.ativo { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fat-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.fat-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); color: var(--ink-2); }
