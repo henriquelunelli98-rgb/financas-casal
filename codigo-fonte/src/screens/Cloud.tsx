@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseStore } from '../data/supabaseStore';
+import { Logo } from '../components/ui';
 
 export function Login({ sb }: { sb: SupabaseClient }) {
   const [modo, setModo] = useState<'entrar' | 'criar'>('entrar');
@@ -21,6 +22,7 @@ export function Login({ sb }: { sb: SupabaseClient }) {
 
   return (
     <div className="center-screen">
+      <Logo size={56} />
       <h1>Finanças do Casal</h1>
       <p className="small" style={{ color: 'var(--ink-2)', margin: 0 }}>Cada um entra com o próprio e-mail. O dinheiro é um só.</p>
       <div className="seg" role="group" aria-label="Acesso">

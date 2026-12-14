@@ -13,8 +13,15 @@ O app começa **vazio**. Na primeira vez, uma configuração guiada pede, em 5 p
 4. **Contas fixas**: aluguel, luz, internet… Dá para pular.
 5. **Metas**: o limite mensal de cada categoria e quanto guardar por mês. Dá para pular.
 
-Para refazer tudo como se fosse a primeira vez, use **Ajustes → Recomeçar do zero**.
-Na tela inicial também existe a opção **"Só quero conhecer"**, que abre o app com dados de exemplo.
+Nada vem preenchido: nenhum lançamento, cartão, conta fixa ou meta. Para refazer tudo como se fosse a primeira vez, use **Ajustes → Recomeçar do zero**.
+
+## Aparência
+
+Em **Ajustes → Aparência**, cada aparelho escolhe a sua:
+
+- **Modo**: Automático (segue o claro/escuro do celular), Claro ou Escuro.
+- **Cor de destaque**: Verde-petróleo, Azul oceano, Ametista, Rosé, Terracota ou Grafite.
+- **Papel de parede**: Alianças, Pontos, Ondas, Aurora ou Liso.
 
 ## Regras (as mesmas da planilha)
 

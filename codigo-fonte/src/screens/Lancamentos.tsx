@@ -49,7 +49,7 @@ export default function Lancamentos() {
                   <span className="strong small">{m.descricao || m.category?.nome}</span>
                   <span className="muted"><span className="dot" style={{ display: 'inline-block', width: 8, height: 8, background: catColor(m.category), marginRight: 5 }} />{m.category?.nome}{m.pm ? ` · ${m.pm.nome}` : ''}{m.kind === 'fixa' ? ' · fixa' : ''}{m.parcela ? ` · parcela ${m.parcela}` : ''}</span>
                 </span>
-                <span className="money strong small" style={{ color: m.tipo === 'receita' ? '#15803D' : undefined }}>{m.tipo === 'receita' ? '+' : ''}{brl(m.valor)}</span>
+                <span className="money strong small" style={{ color: m.tipo === 'receita' ? 'var(--good)' : undefined }}>{m.tipo === 'receita' ? '+' : ''}{brl(m.valor)}</span>
               </button>
             ))}
           </div>

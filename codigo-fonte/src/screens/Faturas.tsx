@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../context';
 import { brl, lookups, movimentosDoMes, monthLabel, addMonths, expandTransaction, diffMonths } from '../lib/finance';
-import { Icon, catColor } from '../components/ui';
+import { Icon, catColor, HeroArt } from '../components/ui';
 
 export default function Faturas() {
   const { d, ym, setYm, openMov } = useApp();
@@ -34,14 +34,15 @@ export default function Faturas() {
         ))}
       </div>
 
-      <section className="hero" style={{ background: '#3B2F63' }} aria-label="Fatura">
+      <section className="hero" aria-label="Fatura">
+        <HeroArt />
         <div className="between">
           <button className="icon-btn" style={{ background: 'rgba(255,255,255,.14)', border: 'none' }} aria-label="Fatura anterior" onClick={() => setYm(addMonths(ym, -1))}><Icon name="left" color="#fff" /></button>
           <span className="small strong">Fatura de {monthLabel(ym)}</span>
           <button className="icon-btn" style={{ background: 'rgba(255,255,255,.14)', border: 'none' }} aria-label="Próxima fatura" onClick={() => setYm(addMonths(ym, 1))}><Icon name="right" color="#fff" /></button>
         </div>
         <span className="display money" style={{ fontSize: 36, textAlign: 'center' }}>{brl(total)}</span>
-        <div className="between muted" style={{ color: '#DCD6F0' }}>
+        <div className="between muted" style={{ color: 'var(--hero-ink-2)' }}>
           <span>{card.fechamento ? `Fecha dia ${card.fechamento}` : 'Sem dia de fechamento'}</span>
           <span>{card.vencimento ? `Vence dia ${card.vencimento}` : 'Vencimento: informe em Ajustes'}</span>
         </div>

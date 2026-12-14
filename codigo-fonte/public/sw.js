@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para abrir rápido e sem internet.
 // Os dados (Supabase) nunca passam por aqui: vão sempre direto para a nuvem.
-const CACHE = 'financas-casal-v2';
+const CACHE = 'financas-casal-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest'])).then(() => self.skipWaiting()));

@@ -34,6 +34,9 @@ export interface SetupResult {
 }
 
 /** Atalhos para adicionar cartões na configuração (sem fechamento: o casal informa). */
+/** Formas à vista sugeridas (o casal escolhe quais usar). */
+export const ATALHOS_AVISTA = ['Pix / Débito', 'Dinheiro', 'Conta corrente'];
+
 export const ATALHOS_CARTAO = ['Nubank', 'Mercado Pago', 'Itaú', 'Inter', 'Santander', 'Bradesco', 'Banco do Brasil', 'Caixa', 'C6', 'XP'];
 
 /** Atalhos de contas fixas e a categoria em que cada uma entra. */
@@ -48,10 +51,7 @@ export const ATALHOS_FIXAS: [nome: string, categoria: string][] = [
 export function setupVazio(ym: YM, meuNome = '', outroNome = ''): SetupResult {
   return {
     meuNome, outroNome,
-    cartoes: [
-      { k: 'pix', nome: 'Pix / Débito', tipo: 'avista', titular: null, fechamento: null, vencimento: null },
-      { k: 'din', nome: 'Dinheiro', tipo: 'avista', titular: null, fechamento: null, vencimento: null },
-    ],
+    cartoes: [],
     saldoInicial: 0, saldoInicio: ym, fixas: [], metas: {},
   };
 }

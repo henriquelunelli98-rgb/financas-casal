@@ -3,7 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0F3D3A" />
+    <meta name="theme-color" content="#F6F5F1" />
+    <script>
+      // Aplica claro/escuro e a cor antes de desenhar, para não piscar.
+      try {
+        var a = JSON.parse(localStorage.getItem('financas-casal-aparencia') || '{}');
+        var e = a.modo === 'escuro' || (a.modo !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.tema = e ? 'escuro' : 'claro';
+        if (a.cor) document.documentElement.dataset.cor = a.cor;
+        document.documentElement.dataset.fundo = a.fundo || 'aliancas';
+      } catch (x) {}
+    </script>
     <meta name="description" content="Controle financeiro do casal: lançamentos, faturas, contas fixas e metas." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -16,8 +26,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" />
     <title>Finanças do Casal</title>
-    <script type="module" crossorigin src="./assets/index-C4hcXJo8.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-D6Iss0BG.css">
+    <script type="module" crossorigin src="./assets/index-DJhhOTap.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-B_pfq911.css">
   </head>
   <body>
     <div id="root"></div>

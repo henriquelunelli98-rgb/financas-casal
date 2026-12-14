@@ -6,7 +6,7 @@ import { LocalStore } from './data/localStore';
 import { SupabaseStore, cloudConfigured, supabase } from './data/supabaseStore';
 import { todayISO, ymOf } from './lib/finance';
 import type { AppData, Movimento, Transaction } from './lib/types';
-import { Icon } from './components/ui';
+import { Icon, Wallpaper } from './components/ui';
 import Home from './screens/Home';
 import Lancamentos from './screens/Lancamentos';
 import Faturas from './screens/Faturas';
@@ -75,7 +75,6 @@ function Main({ store, onSignOut }: { store: Store; onSignOut?: () => void }) {
         inicial={setupVazio(ymOf(todayISO()), d!.me, outro)}
         nomeFixo={!local}
         onDone={async (r) => { await store.applySetup(r); await reload(); setTab('inicio'); setYm(ymOf(todayISO())); toast('Tudo configurado. Bom controle!'); }}
-        onExemplo={local ? () => { setTab('inicio'); setYm(ymOf(todayISO())); local.loadExample().then(reload); } : undefined}
       />
     );
   }
@@ -99,7 +98,7 @@ function Main({ store, onSignOut }: { store: Store; onSignOut?: () => void }) {
         {tab === 'ajustes' && <Ajustes onSignOut={onSignOut} />}
         <nav className="nav" aria-label="Navegação">
           {nav.map((n) => n.t === 'novo' ? (
-            <button key="novo" onClick={() => setEditor({})}><span className="plus"><Icon name="plus" color="#fff" size={22} /></span>{n.label}</button>
+            <button key="novo" onClick={() => setEditor({})}><span className="plus"><Icon name="plus" color="var(--on-accent)" size={22} /></span>{n.label}</button>
           ) : (
             <button key={n.t} aria-current={tab === n.t ? 'page' : undefined} onClick={() => ctx.go(n.t as Tab)}><Icon name={n.icon} size={22} />{n.label}</button>
           ))}
@@ -145,5 +144,10 @@ function CloudApp() {
 const localStore = new LocalStore();
 
 export default function App() {
-  return cloudConfigured ? <CloudApp /> : <Main store={localStore} />;
+  return (
+    <>
+      <Wallpaper />
+      {cloudConfigured ? <CloudApp /> : <Main store={localStore} />}
+    </>
+  );
 }

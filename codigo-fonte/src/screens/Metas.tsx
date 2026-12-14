@@ -30,7 +30,7 @@ export default function Metas() {
         {comMeta.map((c) => {
           const v = r.porCategoria.get(c.id) ?? 0;
           const s = statusMeta(v, c.meta);
-          const color = s === 'estourou' ? '#C2410C' : s === 'atencao' ? '#B58105' : 'var(--accent)';
+          const color = s === 'estourou' ? 'var(--bad-bar)' : s === 'atencao' ? 'var(--warn-bar)' : 'var(--accent)';
           return (
             <div key={c.id} className="col" style={{ gap: 5, padding: '9px 0', borderBottom: '1px solid var(--line-soft)' }}>
               <div className="row small">

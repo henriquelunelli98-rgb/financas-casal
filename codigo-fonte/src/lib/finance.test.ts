@@ -116,7 +116,11 @@ describe('primeira configuração', () => {
     expect(r.fixas).toEqual([]);
     expect(r.metas).toEqual({});
     expect(r.saldoInicial).toBe(0);
-    r.cartoes.unshift({ nome: 'Nubank Samara', tipo: 'credito', titular: 'Samara', fechamento: null, vencimento: null });
+    expect(r.cartoes).toEqual([]);
+    expect(validarCartoes(r.cartoes)).toMatch(/pelo menos uma/);
+    r.cartoes.push({ nome: 'Nubank Samara', tipo: 'credito', titular: 'Samara', fechamento: null, vencimento: null },
+      { nome: 'Pix / Débito', tipo: 'avista', titular: null, fechamento: null, vencimento: null },
+      { nome: 'Dinheiro', tipo: 'avista', titular: null, fechamento: null, vencimento: null });
     expect(validarCartoes(r.cartoes)).toMatch(/fechamento/);
     r.cartoes[0].fechamento = 10;
     expect(validarCartoes(r.cartoes)).toBeNull();

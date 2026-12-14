@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { defaultCategories, GRUPOS } from '../lib/defaults';
 import { brl, monthLabel, uid } from '../lib/finance';
-import { ATALHOS_CARTAO, ATALHOS_FIXAS, validarCartoes, validarFixas, type SetupCartao, type SetupFixa, type SetupResult } from '../lib/setup';
-import { Icon, fmtValorInput, parseValor } from '../components/ui';
+import { ATALHOS_AVISTA, ATALHOS_CARTAO, ATALHOS_FIXAS, validarCartoes, validarFixas, type SetupCartao, type SetupFixa, type SetupResult } from '../lib/setup';
+import { Icon, Logo, ModoRapido, fmtValorInput, parseValor } from '../components/ui';
 
 const CATS = defaultCategories(uid);
 const DESPESAS = CATS.filter((c) => c.tipo === 'despesa');
@@ -21,13 +21,11 @@ function Valor({ id, value, onChange, placeholder = '0,00' }: { id: string; valu
   );
 }
 
-export default function Setup({ inicial, nomeFixo, onDone, onExemplo, onCancel }: {
+export default function Setup({ inicial, nomeFixo, onDone, onCancel }: {
   inicial: SetupResult;
   /** Na nuvem o nome de quem está logado já vem da conta. */
   nomeFixo?: boolean;
   onDone: (r: SetupResult) => Promise<void>;
-  /** Só no aparelho: abrir com dados de exemplo. */
-  onExemplo?: () => void;
   onCancel?: () => void;
 }) {
   const [passo, setPasso] = useState(-1);
@@ -61,18 +59,34 @@ export default function Setup({ inicial, nomeFixo, onDone, onExemplo, onCancel }
   }
 
   if (passo === -1) {
+    const destaques: [string, string, string][] = [
+      ['card', 'Cada compra na fatura certa', 'O dia de fechamento de cada cartão decide em que mês o gasto pesa.'],
+      ['list', 'Parcelas e contas fixas sozinhas', 'Lançou o parcelado uma vez: as parcelas aparecem em cada fatura.'],
+      ['target', 'Metas que avisam antes', 'Limite por categoria, com alerta aos 80% e quando estourar.'],
+      ['chart', 'Relatórios lado a lado', 'Compare meses, veja a evolução e o que mais subiu ou caiu.'],
+    ];
     return (
-      <div className="center-screen">
-        <span className="hero" style={{ alignItems: 'center', textAlign: 'center' }}>
-          <Icon name="home" size={36} color="#fff" />
-          <h1 style={{ color: '#fff' }}>Finanças do Casal</h1>
-          <span style={{ color: '#CDE7E2', fontSize: 14 }}>Um caixa só para os dois: lançamentos, faturas dos cartões, contas fixas, metas e relatórios.</span>
-        </span>
-        <p className="small" style={{ margin: 0, color: 'var(--ink-2)' }}>
-          Vamos configurar do zero, em 5 passos rápidos: os nomes de vocês, os cartões, o saldo de hoje, as contas fixas e as metas. Dá para pular o que não souber e ajustar depois em Ajustes.
-        </p>
+      <div className="splash">
+        <div className="between">
+          <div className="brand"><Logo size={44} /><span className="brand-name">Finanças<br />do Casal</span></div>
+          <ModoRapido />
+        </div>
+        <div className="col" style={{ gap: 10 }}>
+          <h1>Um caixa só<br />para os dois.</h1>
+          <p style={{ margin: 0, color: 'var(--ink-2)', fontSize: 16, lineHeight: 1.5 }}>
+            O controle financeiro do casal: tudo o que entra, sai e é guardado, num lugar só, com as faturas de cada cartão no mês certo.
+          </p>
+        </div>
+        <section className="card" style={{ gap: 14 }}>
+          {destaques.map(([ico, t, d]) => (
+            <div key={t} className="feature">
+              <span className="ico"><Icon name={ico} size={19} /></span>
+              <span className="col" style={{ gap: 1 }}><span className="strong small">{t}</span><span className="muted">{d}</span></span>
+            </div>
+          ))}
+        </section>
+        <span className="muted">Começa vazio: em 5 passos vocês informam nomes, cartões, saldo, contas fixas e metas. O que não souber, dá para pular e ajustar depois.</span>
         <button className="btn" onClick={() => setPasso(0)}>Começar a configuração</button>
-        {onExemplo && <button className="btn secondary" onClick={onExemplo}>Só quero conhecer (abrir com dados de exemplo)</button>}
         {onCancel && <button className="link" onClick={onCancel}>Cancelar</button>}
       </div>
     );
@@ -103,12 +117,16 @@ export default function Setup({ inicial, nomeFixo, onDone, onExemplo, onCancel }
             </p>
             <div className="chips" aria-label="Adicionar cartão">
               {ATALHOS_CARTAO.map((n) => <button key={n} className="chip" onClick={() => addCartao(n)}>+ {n}</button>)}
-              <button className="chip" onClick={() => addCartao('')}>+ Outro</button>
+              <button className="chip" onClick={() => addCartao('')}>+ Outro cartão</button>
             </div>
+            <div className="chips" aria-label="Adicionar forma à vista">
+              {ATALHOS_AVISTA.filter((n) => !r.cartoes.some((c) => c.nome === n)).map((n) => <button key={n} className="chip" onClick={() => set({ cartoes: [...r.cartoes, { k: uid(), nome: n, tipo: 'avista', titular: null, fechamento: null, vencimento: null }] })}>+ {n}</button>)}
+            </div>
+            {r.cartoes.length === 0 && <p className="empty">Toque nos atalhos acima para adicionar os cartões e as formas de pagamento que vocês usam.</p>}
             {r.cartoes.map((c, i) => (
               <div key={c.k ?? `c${i}`} className="card" style={{ gap: 8 }}>
                 <div className="row">
-                  <input className="input" aria-label="Nome do cartão" placeholder="Ex.: Nubank Samara" value={c.nome} onChange={(e) => setCartao(i, { nome: e.target.value })} />
+                  <input className="input" aria-label="Nome do cartão" placeholder="Ex.: Nubank" value={c.nome} onChange={(e) => setCartao(i, { nome: e.target.value })} />
                   <button className="icon-btn" aria-label={`Remover ${c.nome || 'cartão'}`} onClick={() => set({ cartoes: r.cartoes.filter((_, j) => j !== i) })}><Icon name="trash" size={18} /></button>
                 </div>
                 <div className="seg" role="group" aria-label="Tipo">
@@ -128,7 +146,6 @@ export default function Setup({ inicial, nomeFixo, onDone, onExemplo, onCancel }
                 )}
               </div>
             ))}
-            <button className="btn secondary" onClick={() => set({ cartoes: [...r.cartoes, { k: uid(), nome: '', tipo: 'avista', titular: null, fechamento: null, vencimento: null }] })}>+ Outra forma à vista (conta, débito…)</button>
           </>
         )}
 

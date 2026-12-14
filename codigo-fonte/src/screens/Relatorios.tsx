@@ -5,7 +5,7 @@ import {
   type LinhaComparativa, type Resumo,
 } from '../lib/finance';
 import { GRUPOS, GRUPO_COR } from '../lib/defaults';
-import { Icon } from '../components/ui';
+import { Icon, HeroArt } from '../components/ui';
 import type { YM } from '../lib/types';
 
 type Visao = 'comparar' | 'tendencia';
@@ -17,7 +17,7 @@ const diffTxt = (n: number) => (Math.abs(n) < 0.005 ? '–' : `${n > 0 ? '+' : '
 /** Cor da diferença: em despesas subir é ruim; em receitas, investimentos e saldo subir é bom. */
 function tom(diff: number, subirEhBom: boolean): string {
   if (Math.abs(diff) < 0.005) return 'var(--ink-3)';
-  return (diff > 0) === subirEhBom ? '#15803D' : 'var(--danger)';
+  return (diff > 0) === subirEhBom ? 'var(--good)' : 'var(--danger)';
 }
 
 function MesPicker({ label, ym, setYm }: { label: string; ym: YM; setYm: (y: YM) => void }) {
@@ -46,7 +46,7 @@ function LinhaComp({ l, subirEhBom, cor }: { l: LinhaComparativa; subirEhBom: bo
       </div>
       <div className="row" style={{ gap: 6 }}>
         <span className="muted money" style={{ width: 92 }}>A {brl(l.a)}</span>
-        <div className="bar" style={{ flex: 1, height: 6 }}><div style={{ width: `${(l.a / max) * 100}%`, background: '#B9B9B2' }} /></div>
+        <div className="bar" style={{ flex: 1, height: 6 }}><div style={{ width: `${(l.a / max) * 100}%`, background: 'var(--compare)' }} /></div>
       </div>
       <div className="row" style={{ gap: 6 }}>
         <span className="muted money" style={{ width: 92, color: 'var(--ink)' }}>B {brl(l.b)}</span>
@@ -138,10 +138,11 @@ export default function Relatorios() {
           </div>
 
           <section className="hero" aria-label="Despesas: mês B contra mês A">
+            <HeroArt />
             <div className="col" style={{ gap: 2 }}>
               <span className="muted" style={{ fontSize: 13 }}>Despesas em {monthLabel(mesB)}</span>
               <span className="display money" style={{ fontSize: 30 }}>{brl(rb.despesas)}</span>
-              <span style={{ fontSize: 13, color: '#CDE7E2' }}>
+              <span style={{ fontSize: 13, color: 'var(--hero-ink-2)' }}>
                 {Math.abs(rb.despesas - ra.despesas) < 0.005 ? 'Igual a ' : rb.despesas > ra.despesas ? `${brl(rb.despesas - ra.despesas)} a mais que ` : `${brl(ra.despesas - rb.despesas)} a menos que `}
                 {monthLabel(mesA)}{variacao(ra.despesas, rb.despesas) !== null && ` (${pctTxt(variacao(ra.despesas, rb.despesas))})`}
               </span>
@@ -188,7 +189,7 @@ export default function Relatorios() {
                     {reducoes.map((l) => (
                       <div key={l.id} className="col" style={{ gap: 0 }}>
                         <span className="small strong">{l.nome}</span>
-                        <span className="money small strong" style={{ color: '#15803D' }}>{diffTxt(l.diff)}</span>
+                        <span className="money small strong" style={{ color: 'var(--good)' }}>{diffTxt(l.diff)}</span>
                       </div>
                     ))}
                   </div>
@@ -229,8 +230,8 @@ export default function Relatorios() {
           <section className="card">
             <div className="between"><h2>Entradas × despesas</h2>
               <span className="row muted" style={{ gap: 10 }}>
-                <span className="row" style={{ gap: 4 }}><span className="dot" style={{ width: 8, height: 8, background: '#7FB8AE' }} />Entrou</span>
-                <span className="row" style={{ gap: 4 }}><span className="dot" style={{ width: 8, height: 8, background: 'var(--accent-dark)' }} />Gastou</span>
+                <span className="row" style={{ gap: 4 }}><span className="dot" style={{ width: 8, height: 8, background: 'var(--accent-2)' }} />Entrou</span>
+                <span className="row" style={{ gap: 4 }}><span className="dot" style={{ width: 8, height: 8, background: 'var(--accent)' }} />Gastou</span>
               </span>
             </div>
             <div className="row" style={{ alignItems: 'flex-end', height: 150, gap: janela > 6 ? 3 : 8 }} role="img"
@@ -239,8 +240,8 @@ export default function Relatorios() {
                 <button key={s.ym} onClick={() => { setMesB(s.ym); setMesA(addMonths(s.ym, -1)); setVisao('comparar'); }}
                   title={`Comparar ${monthLabel(s.ym)} com o mês anterior`}
                   style={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', gap: 2, background: 'none', border: 'none', padding: 0 }}>
-                  <span style={{ flex: 1, height: `${(s.r.receitas / maxSerie) * 100}%`, background: '#7FB8AE', borderRadius: '3px 3px 0 0', minHeight: s.r.receitas ? 2 : 0 }} />
-                  <span style={{ flex: 1, height: `${(s.r.despesas / maxSerie) * 100}%`, background: 'var(--accent-dark)', borderRadius: '3px 3px 0 0', minHeight: s.r.despesas ? 2 : 0 }} />
+                  <span style={{ flex: 1, height: `${(s.r.receitas / maxSerie) * 100}%`, background: 'var(--accent-2)', borderRadius: '3px 3px 0 0', minHeight: s.r.receitas ? 2 : 0 }} />
+                  <span style={{ flex: 1, height: `${(s.r.despesas / maxSerie) * 100}%`, background: 'var(--accent)', borderRadius: '3px 3px 0 0', minHeight: s.r.despesas ? 2 : 0 }} />
                 </button>
               ))}
             </div>
@@ -262,7 +263,7 @@ export default function Relatorios() {
                 <div key={s.ym} className="row small" style={{ padding: '8px 0', borderTop: '1px solid var(--line-soft)' }}>
                   <span className="strong" style={{ flex: 1.1 }}>{monthLabel(s.ym, true)}/{s.ym.slice(2, 4)}</span>
                   <span className="money" style={{ flex: 1, textAlign: 'right' }}>{brl(s.r.despesas)}</span>
-                  <span className="money" style={{ flex: .8, textAlign: 'right', fontSize: 12, fontWeight: 700, color: p === null || Math.abs(p) < 0.0005 ? 'var(--ink-3)' : p > 0 ? 'var(--danger)' : '#15803D' }}>{p === null ? '–' : pctTxt(p)}</span>
+                  <span className="money" style={{ flex: .8, textAlign: 'right', fontSize: 12, fontWeight: 700, color: p === null || Math.abs(p) < 0.0005 ? 'var(--ink-3)' : p > 0 ? 'var(--danger)' : 'var(--good)' }}>{p === null ? '–' : pctTxt(p)}</span>
                   <span className="money strong" style={{ flex: 1, textAlign: 'right', color: s.r.saldo < 0 ? 'var(--danger)' : undefined }}>{brl(s.r.saldo)}</span>
                 </div>
               );
@@ -285,7 +286,7 @@ export default function Relatorios() {
                     <span className="money strong" style={{ color: t.saldo < 0 ? 'var(--danger)' : undefined }}>sobra {brl(t.saldo)}</span></div>
                   <div className="between muted">
                     <span className="money">entrou {brl(t.receitas)} · gastou {brl(t.despesas)}</span>
-                    {p !== null && <span className="money strong" style={{ color: p > 0 ? 'var(--danger)' : '#15803D' }}>{pctTxt(p)}</span>}
+                    {p !== null && <span className="money strong" style={{ color: p > 0 ? 'var(--danger)' : 'var(--good)' }}>{pctTxt(p)}</span>}
                   </div>
                 </div>
               );

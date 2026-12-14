@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useApp } from '../context';
 import { brl, todayISO, uid, ymOf, lookups, expandTransaction } from '../lib/finance';
 import { GRUPOS } from '../lib/defaults';
+import { CORES, FUNDOS, lerAparencia, salvarAparencia, type Aparencia } from '../lib/aparencia';
 import type { Category, PaymentMethod, RecurringBill, Tipo } from '../lib/types';
-import { Icon, Sheet, catColor, fmtValorInput, parseValor } from '../components/ui';
+import { FundoPreview, Icon, Logo, MODOS, Sheet, catColor, fmtValorInput, parseValor } from '../components/ui';
 import { LocalStore, backupValido } from '../data/localStore';
 
 export function RecurringSheet({ bill, onClose }: { bill?: RecurringBill; onClose: () => void }) {
@@ -60,7 +61,7 @@ function PaymentSheet({ pm, onClose }: { pm?: PaymentMethod; onClose: () => void
   const dia = (s: string) => { const n = Number(s.replace(/\D/g, '')); return n >= 1 && n <= 31 ? n : null; };
   return (
     <Sheet title={pm ? 'Forma de pagamento' : 'Novo cartão ou forma'} onClose={onClose}>
-      <div className="field"><label htmlFor="pm-nome">Nome</label><input id="pm-nome" className="input" value={f.nome} placeholder="Ex.: Nubank Samara" onChange={(e) => set({ nome: e.target.value })} /></div>
+      <div className="field"><label htmlFor="pm-nome">Nome</label><input id="pm-nome" className="input" value={f.nome} placeholder="Ex.: Nubank" onChange={(e) => set({ nome: e.target.value })} /></div>
       <div className="seg" role="group" aria-label="Tipo">
         <button aria-pressed={f.tipo === 'credito'} onClick={() => set({ tipo: 'credito', fechamento: f.fechamento ?? 10 })}>Cartão de crédito</button>
         <button aria-pressed={f.tipo === 'avista'} onClick={() => set({ tipo: 'avista', fechamento: null, vencimento: null })}>À vista (Pix, débito)</button>
@@ -121,6 +122,43 @@ function baixarBackup(d: ReturnType<typeof useApp>['d']) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+function AparenciaCard() {
+  const [a, setA] = useState<Aparencia>(lerAparencia);
+  const mudar = (p: Partial<Aparencia>) => { const n = { ...a, ...p }; setA(n); salvarAparencia(n); };
+  return (
+    <section className="card" style={{ gap: 12 }}>
+      <h2>Aparência</h2>
+      <div className="seg" role="group" aria-label="Modo de cor">
+        {MODOS.map((m) => (
+          <button key={m.id} aria-pressed={a.modo === m.id} onClick={() => mudar({ modo: m.id })}>
+            <span className="row" style={{ justifyContent: 'center', gap: 5 }}><Icon name={m.icon} size={16} />{m.nome}</span>
+          </button>
+        ))}
+      </div>
+      <span className="muted">{a.modo === 'auto' ? 'Segue o modo claro/escuro do celular.' : a.modo === 'escuro' ? 'Fundo escuro, mais confortável à noite.' : 'Sempre claro.'}</span>
+      <span className="label">Cor de destaque</span>
+      <div className="grid3" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
+        {CORES.map((c) => (
+          <button key={c.id} className="swatch" aria-pressed={a.cor === c.id} aria-label={c.nome} title={c.nome}
+            style={{ background: `linear-gradient(135deg, ${c.swatch}, ${c.hero})` }} onClick={() => mudar({ cor: c.id })}>
+            {a.cor === c.id && <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+          </button>
+        ))}
+      </div>
+      <span className="muted">{CORES.find((c) => c.id === a.cor)?.nome}</span>
+      <span className="label">Papel de parede</span>
+      <div className="grid3" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+        {FUNDOS.map((f) => (
+          <button key={f.id} className="fundo-opt" aria-pressed={a.fundo === f.id} onClick={() => mudar({ fundo: f.id })}>
+            <FundoPreview fundo={f.id} /><span className="fundo-nome">{f.nome}</span>
+          </button>
+        ))}
+      </div>
+      <span className="muted">A aparência é de cada aparelho: cada um escolhe a sua.</span>
+    </section>
+  );
+}
+
 function exportCsv(d: ReturnType<typeof useApp>['d']) {
   const lk = lookups(d);
   const rows = [['Data', 'Quem lançou', 'Categoria', 'Grupo', 'Tipo', 'Descrição', 'Forma de pagamento', 'Valor', 'Parcela', 'Mês ref. (fatura)']];
@@ -151,6 +189,8 @@ export default function Ajustes({ onSignOut }: { onSignOut?: () => void }) {
         <button className="icon-btn" aria-label="Voltar ao início" onClick={() => go('inicio')}><Icon name="left" /></button>
         <h1>Ajustes</h1>
       </div>
+      <AparenciaCard />
+
       {demo && <div className="banner">Os dados ficam só neste aparelho. Façam backup de vez em quando (botão no fim da tela). Para os dois lançarem cada um no seu celular, liguem a nuvem (veja o guia no GitHub).</div>}
 
       <section className="card">
@@ -248,6 +288,14 @@ export default function Ajustes({ onSignOut }: { onSignOut?: () => void }) {
           }
         }}>Recomeçar do zero</button>
         {onSignOut && <button className="btn danger" onClick={onSignOut}>Sair da conta</button>}
+      </section>
+
+      <section className="card" style={{ gap: 8 }}>
+        <div className="brand"><Logo size={40} /><span className="col" style={{ gap: 0 }}><span className="brand-name">Finanças do Casal</span><span className="muted">Um caixa só para os dois</span></span></div>
+        <span className="small" style={{ color: 'var(--ink-2)', lineHeight: 1.5 }}>
+          Controle financeiro do casal com renda unificada: lançamentos, faturas de cada cartão no mês certo, parcelamentos, contas fixas, metas e relatórios comparativos. Funciona sem internet depois de instalado.
+        </span>
+        <a className="link" href="https://github.com/henriquelunelli98-rgb/financas-casal" target="_blank" rel="noreferrer">Ver o projeto e o guia no GitHub</a>
       </section>
 
       {sheet?.k === 'pm' && <PaymentSheet pm={sheet.v} onClose={() => setSheet(null)} />}
